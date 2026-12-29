@@ -1,0 +1,35 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Horalis — C2 Containers do ambiente local
+Person(equipe, "Equipe da clínica", "Navegador")
+System_Ext(cliente, "Aplicativo do paciente", "Cliente externo")
+System_Ext(meta, "WhatsApp Cloud API", "Configurável")
+System_Ext(twilio, "Twilio", "Configurável")
+System_Ext(sentry, "Sentry", "Configurável")
+System_Boundary(horalis, "Horalis — topologia local definida no repositório") {
+  Container(nginx, "nginx", "nginx", "HTTP e FastCGI")
+  Container(app, "app", "PHP 8.2-FPM / Laravel 10", "Painel Blade e API")
+  Container(worker, "worker", "Laravel queue:work", "Processa jobs")
+  Container(scheduler, "scheduler", "Laravel schedule:work", "Agenda lembretes")
+  ContainerDb(postgres, "postgres", "PostgreSQL 16", "Dados e metadados")
+  ContainerDb(redis, "redis", "Redis 7", "Fila, cache e sessão no exemplo")
+  ContainerDb(s3, "s3", "S3Mock", "Objetos locais de anexos")
+}
+Rel(equipe, nginx, "Usa painel", "HTTP :8080")
+Rel(cliente, nginx, "Usa API v1", "HTTP :8080")
+Rel(nginx, app, "Encaminha PHP", "FastCGI :9000")
+Rel(app, postgres, "Consulta e grava", "SQL / PostgreSQL")
+Rel(app, redis, "Usa sessões e cache", "Redis / Predis")
+Rel(app, s3, "Grava anexos e gera URLs", "API S3 / HTTP")
+Rel(equipe, s3, "Acessa URL temporária", "HTTP :9090")
+Rel(scheduler, postgres, "Seleciona agendamentos", "SQL / PostgreSQL")
+Rel(scheduler, redis, "Usa trava e despacha jobs", "Cache e fila Redis")
+Rel(worker, redis, "Consome jobs", "Fila Redis")
+Rel(worker, postgres, "Consulta e atualiza agendamentos", "SQL / PostgreSQL")
+Rel(worker, meta, "Envia quando configurado", "HTTPS")
+Rel(worker, twilio, "Envia fallback quando configurado", "HTTPS")
+Rel(app, sentry, "Reporta exceções quando configurado", "SDK Sentry / HTTPS")
+Rel(worker, sentry, "Reporta exceções quando configurado", "SDK Sentry / HTTPS")
+Rel(scheduler, sentry, "Reporta exceções quando configurado", "SDK Sentry / HTTPS")
+@enduml
